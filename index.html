@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>絶対に押すなボタン | Don't Push The Button</title>
+<style>
+:root{
+  --bg:#fff7e8; --surface:#ffffff; --text:#33302a; --muted:#9a8f7a;
+  --border:#f0dfba; --accent:#e03131; --accent-dark:#b32727; --good:#2f9e44;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#241d16; --surface:#33291d; --text:#f5ead6; --muted:#b3a58c; --border:#57452a; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:560px;margin:0 auto;padding:16px 14px 48px}
+.top{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:21px;margin:4px 0}
+.lang-btn{padding:8px 14px;font-size:14px;font-weight:700;border:2px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;cursor:pointer}
+.msg{min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px;font-weight:800;line-height:1.5;padding:18px 8px;white-space:pre-line}
+.stage{position:relative;height:300px}
+.btnrow{display:flex;gap:14px;justify-content:center;align-items:center;height:100%}
+.the-button{
+  width:170px;height:170px;border-radius:50%;border:none;cursor:pointer;
+  background:radial-gradient(circle at 35% 30%, #ff6b6b, var(--accent) 55%, var(--accent-dark));
+  color:#fff;font-size:24px;font-weight:900;letter-spacing:1px;
+  box-shadow:0 10px 0 var(--accent-dark), 0 16px 24px rgba(0,0,0,.25);
+  transition:transform .12s, width .2s, height .2s, font-size .2s;
+  user-select:none;touch-action:manipulation;
+}
+.the-button:active{transform:translateY(7px);box-shadow:0 3px 0 var(--accent-dark), 0 6px 12px rgba(0,0,0,.25)}
+.the-button.free{position:absolute;transform:none}
+.the-button.free:active{transform:translateY(7px)}
+.the-button.small{width:95px;height:95px;font-size:14px}
+.the-button.decoy{filter:saturate(.85)}
+.count{text-align:center;font-size:17px;font-weight:700;margin-top:6px}
+.title-line{text-align:center;font-size:14px;color:var(--muted);min-height:20px;margin-top:2px}
+.foot{display:flex;gap:10px;justify-content:center;margin-top:26px;flex-wrap:wrap}
+.foot button,.foot a{
+  padding:11px 18px;font-size:15px;font-weight:700;border-radius:999px;cursor:pointer;text-decoration:none;
+  border:2px solid var(--border);background:var(--surface);color:var(--text);
+}
+.foot a.share{background:#000;color:#fff;border-color:#000}
+.overlay{
+  position:fixed;inset:0;background:rgba(10,8,4,.92);color:#f5ead6;display:none;
+  align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;z-index:10;
+}
+.overlay.on{display:flex}
+.overlay .big{font-size:44px;font-weight:900;margin-bottom:14px}
+.overlay .mid{font-size:19px;line-height:1.8;white-space:pre-line}
+.overlay button{margin-top:26px;padding:14px 30px;font-size:18px;font-weight:800;border:none;border-radius:999px;background:var(--accent);color:#fff;cursor:pointer}
+.overlay a.share{display:inline-block;margin-top:14px;padding:12px 26px;font-size:16px;font-weight:800;border-radius:999px;background:#fff;color:#000;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1 id="hTitle">🚫 絶対に押すなボタン</h1>
+    <button class="lang-btn" id="langBtn">EN</button>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="stage" id="stage">
+    <div class="btnrow" id="btnRow">
+      <button class="the-button" id="mainBtn">押すな</button>
+    </div>
+  </div>
+  <div class="count" id="countLine"></div>
+  <div class="title-line" id="titleLine"></div>
+  <div class="foot">
+    <a class="share" id="shareBtn" href="#" target="_blank" rel="noopener">𝕏 <span id="shareLbl">で自慢する</span></a>
+    <button id="resetBtn">はじめから</button>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="big" id="endBig">おわり</div>
+  <div class="mid" id="endMid"></div>
+  <a class="share" id="endShare" href="#" target="_blank" rel="noopener" style="display:none">𝕏 で自慢する</a>
+  <button id="endClose" style="display:none">もっと押す</button>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const load = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch { return fb; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const LS = { count: "dontpush.count", total: "dontpush.total", max: "dontpush.max", lang: "dontpush.lang" };
+const PAGE_URL = "https://kurimob-cmd.github.io/DontPushTheButton/";
+
+let lang = load(LS.lang, "ja");
+let count = Number(load(LS.count, 0)) || 0;
+let total = Number(load(LS.total, 0)) || 0;
+let maxCount = Number(load(LS.max, 0)) || 0;
+
+// ---------- セリフ集（押した回数ごと） ----------
+const LINES = {
+1:["押したね。","You pressed it."],
+2:["もう押さないで。","Please stop now."],
+3:["本当に、押さないでって。","Seriously. Don't."],
+4:["ねえ。","Hey."],
+5:["聞いてる？","Are you listening?"],
+6:["押すたびに何か起きると思ってる？","Expecting something to happen each time?"],
+7:["何も起きないよ。","Nothing will happen."],
+8:["…今のは嘘。何か起きるかも。","...That was a lie. Something might happen."],
+9:["起きなかったね。","Nothing happened."],
+10:["10回。記念すべき、無駄な10回。","10 presses. A truly historic waste of 10 presses."],
+11:["ここでやめる人は多いよ。","Most people stop here."],
+12:["やめないんだ。","You're not stopping."],
+13:["いいよ、付き合う。","Fine. I'll play along."],
+14:["ボタンの気持ち、考えたことある？","Ever considered the button's feelings?"],
+15:["押される側の気持ち。","How it feels to be pressed."],
+16:["ちょっと疲れてきた。","I'm getting a little tired."],
+17:["ボタンにも休息が必要。","Even buttons need rest."],
+18:["…今、押したね。","...You just pressed again."],
+19:["見てたよ。","I saw that."],
+20:["20回。指、温まってきた？","20. Finger warmed up yet?"],
+21:["この先、長いよ。","It's a long road ahead."],
+22:["本当に長いよ。","A really long road."],
+23:["嘘だと思うなら、数えてみて。","Don't believe me? Count them."],
+24:["数えるのも面倒でしょ。","Too much hassle, right?"],
+25:["25回。四分の一まで来たね。","25. A quarter of the way."],
+26:["何の四分の一かは、秘密。","A quarter of what? Secret."],
+27:["聞くなって。","Don't ask."],
+28:["押せば分かる。","Press and you'll see."],
+29:["分からないかも。","Or you won't."],
+30:["30回。もう立派な「押した人」だ。","30. You're officially a Presser now."],
+31:["押すなと言ったのは誰だっけ。","Who told you not to press, again?"],
+32:["私だよ。ボタンだよ。","Me. The button."],
+33:["ボタンに人格があると思う？","Do buttons have personalities?"],
+34:["あるよ。今、怒ってる。","This one does. And it's angry."],
+35:["嘘。怒ってない。ちょっと嬉しい。","Lie. Not angry. A little happy, actually."],
+36:["押してもらえると、ボタンは嬉しいものなの。","Buttons do like being pressed."],
+37:["でも「押すな」と言った手前、複雑。","But I did say don't. It's complicated."],
+38:["複雑なボタン心。","The complicated heart of a button."],
+39:["あと少しで、何かあるよ。","Something's coming soon."],
+40:["ここからは、捕まえてみせて。","From here on, you'll have to catch me."],
+41:["ほら、逃げた。","See? I run."],
+42:["惜しい。","So close."],
+43:["指の運動にはなる。","Good exercise for your finger, at least."],
+44:["まだまだ。","Not yet."],
+45:["その調子。","That's the spirit."],
+46:["そろそろ諦める頃合い。","About time to give up, no?"],
+47:["捕まったら負けな気がしてきた。","Losing means getting caught. I'm invested now."],
+48:["私も意地になってきた。","I'm getting stubborn too."],
+49:["50回まで、あと少し。","Almost to 50."],
+50:["50回、到達。","50 presses."],
+51:["戻ってきたね。","And you're back."],
+52:["ここから先は未知の領域。","Beyond here lies unknown territory."],
+53:["作った人も想定してない（嘘、してる）。","Even the creator didn't plan this far. (Lie. They did.)"],
+54:["次あたり、ボタンが増えるよ。","Soon, there will be more buttons."],
+55:["どれが本物でしょう。","Which one is real?"],
+56:["偽物をつかまされた気分はどう？","How does it feel, grabbing a fake?"],
+57:["本物は、もっとボタンらしいよ。","The real one is more... buttony."],
+58:["また増えた。","More buttons."],
+59:["目が回ってきた？","Getting dizzy?"],
+60:["60回。もう戻れない。","60. No turning back now."],
+61:["戻れるよ。ブラウザを閉じれば。","You can turn back. Just close the browser."],
+62:["閉じないんだね。","You're not closing it."],
+63:["優しいね。","That's kind of you."],
+64:["ボタンは寂しがり屋なの。","Buttons get lonely, you know."],
+65:["押されるために生まれたのに、押すなと言われる矛盾。","Born to be pressed, told never to press. A tragedy."],
+66:["深い話はやめよう。","Enough philosophy."],
+67:["押して。","Press me."],
+68:["あ、今のは本音。取り消す。","That was the truth slipping out. Forget it."],
+69:["押すな。やっぱり押すな。","Don't. Definitely don't."],
+70:["70回。称号をあげよう。「押しの美学」","70. I grant you a title: 'The Aesthetics of Pressing'."],
+71:["美学とか言えば格好つくと思ってる。","Sounds fancy, right?"],
+72:["格好ついた？","Did it work?"],
+73:["ついてない？","No?"],
+74:["じゃあ次。「押すなの達人」","Fine. Next title: 'Master of Don't'."],
+75:["75回。達人の先は、師匠の領域。","75. Beyond master lies grandmaster."],
+76:["ボタンが小さくなるよ。","The button will shrink now."],
+77:["小さくても押せる？","Can you still hit it?"],
+78:["指の精度が試される。","A test of finger precision."],
+79:["あと少しで大きく戻すから。","I'll grow back soon. Hang in there."],
+80:["80回。ほら、戻した。優しいでしょ。","80. See? Back to normal. I'm kind."],
+81:["ここまで来たら、最後まで行こう。","You've come this far. Let's finish it."],
+82:["最後って、何回だと思う？","How many is 'the end', do you think?"],
+83:["100回。","100."],
+84:["先に言っちゃった。","I spoiled it."],
+85:["でも、知ってても押すんでしょ。","But you'll press anyway, won't you?"],
+86:["知ってる。君はそういう人。","I know you. You're that kind of person."],
+87:["あと少し。","Almost there."],
+88:["指、大丈夫？","Is your finger okay?"],
+89:["休憩してもいいんだよ。","You may rest, you know."],
+90:["90回。ラストスパート。","90. Final stretch."],
+91:["あと9回。","9 to go."],
+92:["あと8回。","8 to go."],
+93:["あと7回。","7 to go."],
+94:["あと6回。","6 to go."],
+95:["あと5回。","5 to go."],
+96:["あと4回。","4 to go."],
+97:["あと3回。","3 to go."],
+98:["あと2回。","2 to go."],
+99:["あと1回。次で最後。心の準備はいい？","1 to go. Ready?"],
+};
+const ENDLESS = [
+["まだ押すの？","Still pressing?"],
+["終わったのに。","It's over, you know."],
+["ここからは自由時間。","Free time from here on."],
+["カウントは続くよ。どこまでも。","The count goes on. Forever."],
+["たまに思い出して押して。","Press me when you remember me."],
+["ボタンは待ってる。ずっと待ってる。","The button waits. It always waits."],
+];
+const DECOY_TAUNTS = [
+["そっちは偽物。","That one's fake."],
+["残念、ハズレ。","Nope. Wrong one."],
+["偽物も押してくれてありがとう。","Thanks for pressing the fake, too."],
+];
+const TITLES = [
+[100,"押すなと言われたら押す者","The One Who Presses When Told Not To"],
+[75,"押すなの達人","Master of Don't"],
+[50,"ボタンの友","Friend of the Button"],
+[25,"押さずにはいられない人","The Compulsive Presser"],
+[10,"ちょっと押した人","Casual Presser"],
+[0,"",""],
+];
+const UI = {
+  title: { ja: "🚫 絶対に押すなボタン", en: "🚫 Don't Push The Button" },
+  button: { ja: "押すな", en: "DON'T" },
+  start: { ja: "このボタンは、絶対に押してはいけません。", en: "Whatever you do, do NOT push this button." },
+  count: { ja: n => "押した回数：" + n, en: n => "Presses: " + n },
+  total: { ja: (t, title) => "通算 " + t + " 回" + (title ? " ・ 称号：「" + title + "」" : ""), en: (t, title) => "Lifetime: " + t + (title ? " · Title: \"" + title + "\"" : "") },
+  share: { ja: "で自慢する", en: "Share on X" },
+  reset: { ja: "はじめから", en: "Reset" },
+  resetConfirm: { ja: "回数をゼロに戻しますか？", en: "Reset the count to zero?" },
+  shareText: { ja: (n, title) => "「絶対に押すなボタン」を " + n + " 回押してしまった。称号：「" + title + "」", en: (n, title) => "I pressed the Don't Push The Button " + n + " times. Title: \"" + title + "\"" },
+  fakeEnd: { ja: "おわり", en: "THE END" },
+  fakeCredits: { ja: "ボタン：ボタン\n押した人：あなた\n監督：ボタン", en: "Button: The Button\nPressed by: You\nDirected by: The Button" },
+  fakeReturn: { ja: "…なわけないでしょ。まだ続くよ。", en: "...As if. It continues." },
+  finalBig: { ja: "🎉 100回 🎉", en: "🎉 100! 🎉" },
+  finalMid: { ja: n => "100回、全部押した。\nあなたは「押すなと言われたら押す者」の称号を得た。\nボタンは、ちょっと嬉しそうです。", en: n => "You pressed all 100.\nYou earned the title: \"The One Who Presses When Told Not To\".\nThe button looks... a little happy." },
+  moreBtn: { ja: "もっと押す", en: "Keep pressing" },
+};
+
+// ---------- 効果音 ----------
+let audioCtx = null;
+function beep(freq, at, dur, type){
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = freq; o.type = type || "sine";
+  g.gain.setValueAtTime(0.12, audioCtx.currentTime + at);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + at + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(audioCtx.currentTime + at); o.stop(audioCtx.currentTime + at + dur);
+}
+function sound(kind){
+  try {
+    if (kind === "press") { beep(160, 0, 0.09, "square"); }
+    else if (kind === "decoy") { beep(110, 0, 0.15, "sawtooth"); }
+    else if (kind === "mile") { beep(660, 0, 0.1); beep(880, 0.09, 0.14); }
+    else if (kind === "final") { [523, 659, 784, 1047].forEach((f, i) => beep(f, i * 0.11, 0.22)); }
+  } catch {}
+}
+
+// ---------- 状態とフェーズ ----------
+const inDodge = n => n >= 40 && n <= 49;
+const inShrink = n => n >= 76 && n <= 79;
+const DECOY_AT = [55, 58, 61, 64];
+let decoyActive = false;
+
+function titleFor(n){
+  for (const [th, ja, en] of TITLES) if (n >= th) return lang === "ja" ? ja : en;
+  return "";
+}
+function lineFor(n){
+  if (n >= 101) { const e = ENDLESS[(n - 101) % ENDLESS.length]; return lang === "ja" ? e[0] : e[1]; }
+  const L = LINES[n];
+  if (L) return lang === "ja" ? L[0] : L[1];
+  return UI.start[lang];
+}
+function render(msgOverride){
+  $("hTitle").textContent = UI.title[lang];
+  $("langBtn").textContent = lang === "ja" ? "EN" : "日本語";
+  $("mainBtn").textContent = UI.button[lang];
+  $("msg").textContent = msgOverride !== undefined ? msgOverride : (count === 0 ? UI.start[lang] : lineFor(count));
+  $("countLine").textContent = UI.count[lang](count);
+  $("titleLine").textContent = UI.total[lang](total, titleFor(maxCount));
+  $("shareLbl").textContent = UI.share[lang];
+  $("resetBtn").textContent = UI.reset[lang];
+  const title = titleFor(count) || titleFor(10);
+  const text = UI.shareText[lang](count, title);
+  $("shareBtn").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(PAGE_URL);
+  applyPhase();
+}
+function applyPhase(){
+  const btn = $("mainBtn");
+  btn.classList.toggle("small", inShrink(count));
+  if (inDodge(count)) { btn.classList.add("free"); jumpButton(); }
+  else { btn.classList.remove("free"); btn.style.left = ""; btn.style.top = ""; }
+}
+function jumpButton(){
+  const stage = $("stage"), btn = $("mainBtn");
+  const maxX = Math.max(0, stage.clientWidth - btn.offsetWidth);
+  const maxY = Math.max(0, stage.clientHeight - btn.offsetHeight);
+  btn.style.left = Math.floor(Math.random() * (maxX + 1)) + "px";
+  btn.style.top = Math.floor(Math.random() * (maxY + 1)) + "px";
+}
+function clearDecoys(){
+  decoyActive = false;
+  document.querySelectorAll(".decoy-btn").forEach(b => b.remove());
+  $("mainBtn").style.display = "";
+}
+function spawnDecoys(){
+  decoyActive = true;
+  const row = $("btnRow");
+  for (let i = 0; i < 2; i++) {
+    const b = document.createElement("button");
+    b.className = "the-button decoy decoy-btn";
+    b.textContent = UI.button[lang];
+    b.onclick = () => {
+      const t = DECOY_TAUNTS[Math.floor(Math.random() * DECOY_TAUNTS.length)];
+      sound("decoy");
+      render(lang === "ja" ? t[0] : t[1]);
+    };
+    row.appendChild(b);
+  }
+  // 本物と偽物の並びをシャッフル
+  const items = shuffle([...row.children]);
+  items.forEach(el => row.appendChild(el));
+}
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function showOverlay(big, mid, isFinal){
+  $("endBig").textContent = big;
+  $("endMid").textContent = mid;
+  $("endShare").style.display = isFinal ? "" : "none";
+  $("endClose").style.display = isFinal ? "" : "none";
+  if (isFinal) {
+    $("endShare").textContent = "𝕏 " + UI.share[lang];
+    $("endClose").textContent = UI.moreBtn[lang];
+    const text = UI.shareText[lang](count, titleFor(count));
+    $("endShare").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(PAGE_URL);
+  }
+  $("endOverlay").classList.add("on");
+}
+function hideOverlay(){ $("endOverlay").classList.remove("on"); }
+
+function press(){
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+  count++; total++;
+  if (count > maxCount) maxCount = count;
+  save(LS.count, count); save(LS.total, total); save(LS.max, maxCount);
+  clearDecoys();
+  if (count === 50) {
+    sound("mile");
+    render();
+    setTimeout(() => { showOverlay(UI.fakeEnd[lang], UI.fakeCredits[lang], false); sound("mile"); }, 650);
+    setTimeout(() => { hideOverlay(); render(UI.fakeReturn[lang]); }, 3600);
+    return;
+  }
+  if (count === 100) {
+    sound("final");
+    render();
+    showOverlay(UI.finalBig[lang], UI.finalMid[lang](count), true);
+    return;
+  }
+  sound(count % 10 === 0 ? "mile" : "press");
+  render();
+  if (DECOY_AT.includes(count)) spawnDecoys();
+}
+$("mainBtn").addEventListener("click", press);
+$("mainBtn").addEventListener("mouseenter", () => { if (inDodge(count) && Math.random() < 0.6) jumpButton(); });
+$("endClose").onclick = () => { hideOverlay(); render(); };
+$("resetBtn").onclick = () => {
+  if (!confirm(UI.resetConfirm[lang])) return;
+  count = 0; clearDecoys(); save(LS.count, 0); render();
+};
+$("langBtn").onclick = () => { lang = lang === "ja" ? "en" : "ja"; save(LS.lang, lang); clearDecoys(); render(); if (DECOY_AT.includes(count)) spawnDecoys(); };
+render();
+</script>
+</body>
+</html>
