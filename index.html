@@ -11,11 +11,11 @@
 <meta name="twitter:card" content="summary">
 <style>
 :root{
-  --bg:#fff7e8; --surface:#ffffff; --text:#33302a; --muted:#9a8f7a;
-  --border:#f0dfba; --accent:#e03131; --accent-dark:#b32727; --good:#2f9e44;
+  --bg:#fff7e8; --surface:#ffffff; --text:#33302a; --muted:#6f6350;
+  --border:#f0dfba; --accent:#c92a2a; --accent-dark:#a61e1e; --good:#2f9e44;
 }
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#241d16; --surface:#33291d; --text:#f5ead6; --muted:#b3a58c; --border:#57452a; }
+  :root{ --bg:#241d16; --surface:#33291d; --text:#f5ead6; --muted:#c9bba3; --border:#57452a; }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:system-ui,-apple-system,"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text)}
@@ -28,7 +28,7 @@ h1{font-size:21px;margin:4px 0}
 .btnrow{display:flex;gap:14px;justify-content:center;align-items:center;height:100%}
 .the-button{
   width:170px;height:170px;border-radius:50%;border:none;cursor:pointer;
-  background:radial-gradient(circle at 35% 30%, #ff6b6b, var(--accent) 55%, var(--accent-dark));
+  background:radial-gradient(circle at 35% 30%, #d64545, var(--accent) 55%, var(--accent-dark));
   color:#fff;font-size:24px;font-weight:900;letter-spacing:1px;
   box-shadow:0 10px 0 var(--accent-dark), 0 16px 24px rgba(0,0,0,.25);
   transition:transform .12s, width .2s, height .2s, font-size .2s;
@@ -56,6 +56,10 @@ h1{font-size:21px;margin:4px 0}
 .overlay .mid{font-size:19px;line-height:1.8;white-space:pre-line}
 .overlay button{margin-top:26px;padding:14px 30px;font-size:18px;font-weight:800;border:none;border-radius:999px;background:var(--accent);color:#fff;cursor:pointer}
 .overlay a.share{display:inline-block;margin-top:14px;padding:12px 26px;font-size:16px;font-weight:800;border-radius:999px;background:#fff;color:#000;text-decoration:none}
+.lang-btn{min-width:44px;min-height:44px}
+.foot button,.foot a{min-height:44px;display:inline-flex;align-items:center}
+:focus-visible{outline:3px solid #c92a2a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -64,7 +68,7 @@ h1{font-size:21px;margin:4px 0}
     <h1 id="hTitle">🚫 絶対に押すなボタン</h1>
     <button class="lang-btn" id="langBtn">EN</button>
   </div>
-  <div class="msg" id="msg"></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
   <div class="stage" id="stage">
     <div class="btnrow" id="btnRow">
       <button class="the-button" id="mainBtn">押すな</button>
@@ -78,7 +82,7 @@ h1{font-size:21px;margin:4px 0}
   </div>
 </div>
 
-<div class="overlay" id="endOverlay">
+<div class="overlay" id="endOverlay" role="dialog" aria-label="結果">
   <div class="big" id="endBig">おわり</div>
   <div class="mid" id="endMid"></div>
   <a class="share" id="endShare" href="#" target="_blank" rel="noopener" style="display:none">𝕏 で自慢する</a>
