@@ -20,3 +20,4 @@ A browser-only game with a single button that you must not push. No server invol
 - Sound effects are generated with WebAudio (no audio files)
 
 Related apps: [CalcMaster](https://github.com/kurimob-cmd/CalcMaster) (arithmetic practice) / [KanjiMaster](https://github.com/kurimob-cmd/KanjiMaster) (kanji reading practice)
+- When a new version is available, an update notice appears at the bottom of the page. Tap "Update" to switch to the latest version.

@@ -20,3 +20,4 @@
 - 効果音は WebAudio で生成（音声ファイルなし）
 
 関連アプリ: [CalcMaster](https://github.com/kurimob-cmd/CalcMaster)（計算練習） / [KanjiMaster](https://github.com/kurimob-cmd/KanjiMaster)（漢字の読み練習）
+- 新しいバージョンが出たら、ページ下部に更新通知が表示されます。「更新する」を押すと最新版に切り替わります。
